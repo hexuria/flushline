@@ -139,8 +139,10 @@ fn test_tier_cascade_does_not_lose_leftovers() {
     let mut fl = Flushline::new();
     let a1 = Account::generate_id();
     let a2 = Account::generate_id();
-    fl.insert_into(Account::new(a1, "A1"), CardlineType::Ten).unwrap();
-    fl.insert_into(Account::new(a2, "A2"), CardlineType::Jack).unwrap();
+    fl.insert_into(Account::new(a1, "A1"), CardlineType::Ten)
+        .unwrap();
+    fl.insert_into(Account::new(a2, "A2"), CardlineType::Jack)
+        .unwrap();
 
     // Graduate a1 (15 pts: 1+2+3+4+5).
     fl.force_cycle(&a1, 15).unwrap();
@@ -148,9 +150,12 @@ fn test_tier_cascade_does_not_lose_leftovers() {
 
     // Force cycle with a1 with 2 points, default TierCascade strategy.
     // Jack has 1 account (A2). It needs 2 points to cycle.
-    fl.force_cycle_with(&a1, 2, flushline::DistributionStrategy::TierCascade).unwrap();
+    fl.force_cycle_with(&a1, 2, flushline::DistributionStrategy::TierCascade)
+        .unwrap();
 
     let a2_acc = fl.account(&a2).unwrap();
-    assert_eq!(a2_acc.current_pts, 2);
+    assert_eq!(a2_acc.cycle_count, 1);
+    assert_eq!(a2_acc.current_pts, 0);
+    assert_eq!(fl.cardline_len(CardlineType::Queen), 1);
+    assert_eq!(fl.cardline_len(CardlineType::Jack), 0);
 }
-

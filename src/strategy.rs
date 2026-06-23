@@ -81,3 +81,34 @@ impl DistributionStrategy {
         }
     }
 }
+
+impl std::fmt::Display for DistributionStrategy {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let s = match self {
+            DistributionStrategy::AllCardlines => "AllCardlines",
+            DistributionStrategy::JackAndQueenOnly => "JackAndQueenOnly",
+            DistributionStrategy::TierCascade => "TierCascade",
+        };
+        write!(f, "{s}")
+    }
+}
+
+impl std::str::FromStr for DistributionStrategy {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "AllCardlines" | "all_cardlines" | "ALL_CARDLINES" | "AllCardlinesStrategy" => {
+                Ok(DistributionStrategy::AllCardlines)
+            }
+            "JackAndQueenOnly"
+            | "jack_and_queen_only"
+            | "JACK_AND_QUEEN_ONLY"
+            | "JackAndQueenOnlyStrategy" => Ok(DistributionStrategy::JackAndQueenOnly),
+            "TierCascade" | "tier_cascade" | "TIER_CASCADE" | "TierCascadeStrategy" => {
+                Ok(DistributionStrategy::TierCascade)
+            }
+            _ => Err(format!("Unknown DistributionStrategy: {s}")),
+        }
+    }
+}

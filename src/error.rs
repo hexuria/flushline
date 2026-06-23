@@ -9,4 +9,6 @@ pub enum FlushlineError {
     AccountAlreadyExists(AccountId),
     #[error("account {0} not found")]
     AccountNotFound(AccountId),
+    #[error("database error: {0}")]
+    DatabaseError(String),
 }

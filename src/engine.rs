@@ -21,20 +21,20 @@ const TIERS: [CardlineType; 5] = [
 /// mutating operations — there is no channel or async runtime dependency.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Flushline {
-    cardlines: BTreeMap<CardlineType, Cardline>,
-    graduated_accounts: HashSet<AccountId>,
+    pub(crate) cardlines: BTreeMap<CardlineType, Cardline>,
+    pub(crate) graduated_accounts: HashSet<AccountId>,
     /// Events accumulated since the last `take_events`. Returned from
     /// mutating operations so callers don't need to remember to drain.
     #[serde(skip)]
-    outbox: Vec<FlushlineGraduated>,
+    pub(crate) outbox: Vec<FlushlineGraduated>,
 }
 
 /// In-insertion-order queue of accounts for a single tier.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Cardline {
     #[serde(default)]
-    cycle_count: u32,
-    queue: IndexMap<AccountId, Account>,
+    pub(crate) cycle_count: u32,
+    pub(crate) queue: IndexMap<AccountId, Account>,
 }
 
 impl Cardline {
@@ -139,17 +139,6 @@ impl Flushline {
         TIERS.into_iter().find(|&t| !self.cardlines[&t].is_empty())
     }
 
-    /// Non-empty tiers, lowest first.
-    pub fn active_cardlines(&self) -> Vec<CardlineType> {
-        let mut active = Vec::with_capacity(5);
-        for &tier in &TIERS {
-            if !self.cardlines[&tier].is_empty() {
-                active.push(tier);
-            }
-        }
-        active
-    }
-
     /// Non-empty tiers on the stack, lowest first. Returns a stack-allocated array and its length.
     /// This is zero-allocation.
     fn active_cardlines_stack(&self) -> ([CardlineType; 5], usize) {
@@ -252,7 +241,7 @@ impl Flushline {
         if tier.is_none() {
             // Either graduated (spill to system) or genuinely unknown.
             if self.is_graduated(account_id) {
-                if self.active_cardlines().is_empty() {
+                if self.lowest_active_cardline().is_none() {
                     return Ok(());
                 }
                 self.distribute_leftover(pts, strategy);
@@ -324,12 +313,13 @@ impl Flushline {
     /// account, cascade it up, repeat.
     pub fn distribute_points(&mut self, mut pts: u32) -> Result<(), FlushlineError> {
         while pts > 0 {
-            let active = self.active_cardlines();
-            if active.is_empty() {
+            let (arr, len) = self.active_cardlines_stack();
+            if len == 0 {
                 break;
             }
+            let active = &arr[..len];
             let mut distributed = false;
-            for &tier in &active {
+            for &tier in active {
                 let top_id = match self.cardlines[&tier].front() {
                     Some(a) => a.id,
                     None => continue,
@@ -436,9 +426,11 @@ impl Flushline {
     fn distribute_leftover(&mut self, mut pts_left: u32, strategy: DistributionStrategy) {
         while pts_left > 0 {
             let tier_lens = TIERS.map(|t| self.cardline_len(t));
-            let active = self.active_cardlines();
-            let seq = strategy.sequence(&active, tier_lens[1], tier_lens[2], &tier_lens, pts_left);
+            let (arr, len) = self.active_cardlines_stack();
+            let active = &arr[..len];
+            let seq = strategy.sequence(active, tier_lens[1], tier_lens[2], &tier_lens, pts_left);
             let mut to_cycle: Vec<(AccountId, CardlineType)> = Vec::new();
+            let pts_before = pts_left;
             for tier in seq {
                 if pts_left == 0 {
                     break;
@@ -463,7 +455,7 @@ impl Flushline {
                     }
                 }
             }
-            let no_progress = to_cycle.is_empty();
+            let no_progress = pts_left == pts_before;
             for (id, tier) in to_cycle {
                 let _ = self.cycle_account(id, tier);
             }

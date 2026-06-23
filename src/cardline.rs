@@ -53,3 +53,31 @@ impl CardlineType {
         ]
     }
 }
+
+impl std::fmt::Display for CardlineType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let s = match self {
+            CardlineType::Ten => "Ten",
+            CardlineType::Jack => "Jack",
+            CardlineType::Queen => "Queen",
+            CardlineType::King => "King",
+            CardlineType::Ace => "Ace",
+        };
+        write!(f, "{s}")
+    }
+}
+
+impl std::str::FromStr for CardlineType {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "Ten" | "ten" | "TEN" => Ok(CardlineType::Ten),
+            "Jack" | "jack" | "JACK" => Ok(CardlineType::Jack),
+            "Queen" | "queen" | "QUEEN" => Ok(CardlineType::Queen),
+            "King" | "king" | "KING" => Ok(CardlineType::King),
+            "Ace" | "ace" | "ACE" => Ok(CardlineType::Ace),
+            _ => Err(format!("Unknown CardlineType: {s}")),
+        }
+    }
+}

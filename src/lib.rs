@@ -68,6 +68,8 @@ mod cardline;
 mod engine;
 mod error;
 pub mod events;
+#[cfg(feature = "db")]
+mod repository;
 mod strategy;
 
 pub use account::{Account, AccountId};
@@ -75,4 +77,6 @@ pub use cardline::CardlineType;
 pub use engine::{Flushline, FlushlineSummary};
 pub use error::FlushlineError;
 pub use events::FlushlineGraduated;
+#[cfg(feature = "db")]
+pub use repository::{FlushlineRepository, PgFlushlineRepository};
 pub use strategy::DistributionStrategy;
