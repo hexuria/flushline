@@ -141,6 +141,10 @@ impl Flushline {
             .collect()
     }
 
+    /// Snapshot of per-tier cycle counts plus the graduated-account count.
+    ///
+    /// Useful for reporting. The `graduated_accounts` field counts accounts
+    /// that have passed Ace and are no longer in any cardline.
     pub fn summary(&self) -> FlushlineSummary {
         let mut s = FlushlineSummary::default();
         for &tier in &TIERS {
@@ -175,6 +179,13 @@ impl Flushline {
 
     /// The signup entry point: insert into Ten, then force-cycle the account
     /// with exactly 5 points (drives it up the ladder).
+    ///
+    /// With ascending thresholds (Ten=1, Jack=2, Queen=3), 5 points cycles the
+    /// account out of Ten (1 pt) and Jack (2 pts), leaving 2 pts in Queen
+    /// (which needs 3). Net result: the account lands in Queen with 2 pts and
+    /// 2 cycles, no graduation.
+    ///
+    /// Returns the graduation events produced (empty for a fresh signup).
     pub fn add_account(
         &mut self,
         account: Account,
@@ -185,7 +196,14 @@ impl Flushline {
         Ok(self.take_events())
     }
 
-    /// Force-cycle `account_id` with `pts`, default strategy.
+    /// Force-cycle `account_id` with `pts`, default strategy
+    /// ([`DistributionStrategy::TierCascade`]).
+    ///
+    /// Drives the named account up the ladder as far as `pts` allow. Any
+    /// leftover (after the account either stops or graduates) is spread to
+    /// *other* accounts via the strategy.
+    ///
+    /// Returns the graduation events produced during this call.
     pub fn force_cycle(
         &mut self,
         account_id: &AccountId,
@@ -195,7 +213,11 @@ impl Flushline {
         Ok(self.take_events())
     }
 
-    /// Force-cycle with an explicit leftover-distribution strategy.
+    /// Force-cycle with an explicit leftover-distribution `strategy`.
+    ///
+    /// This is the primitive the other `force_cycle` / `add_account` methods
+    /// build on. Use it when you need a non-default strategy (e.g.
+    /// [`DistributionStrategy::JackAndQueenOnly`]).
     pub fn force_cycle_with(
         &mut self,
         account_id: &AccountId,
