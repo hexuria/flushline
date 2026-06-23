@@ -350,6 +350,49 @@ impl Flushline {
         Ok(())
     }
 
+    /// Distribute points specifically starting at the Queen cardline.
+    pub fn distribute_points_to_queen(&mut self, mut pts: u32) -> Result<(), FlushlineError> {
+        while pts > 0 {
+            let (arr, len) = self.active_cardlines_stack();
+            if len == 0 {
+                break;
+            }
+            let active = &arr[..len];
+            let mut distributed = false;
+            for &tier in active {
+                if tier < CardlineType::Queen {
+                    continue;
+                }
+                let top_id = match self.cardlines[&tier].front() {
+                    Some(a) => a.id,
+                    None => continue,
+                };
+                let threshold = tier.threshold_points();
+                let to_add;
+                let should_cycle;
+                {
+                    let cardline = self.cardlines.get_mut(&tier).expect("tier exists");
+                    let acc = cardline.queue.get_mut(&top_id).expect("top present");
+                    let needed = threshold.saturating_sub(acc.current_pts);
+                    to_add = pts.min(needed);
+                    acc.current_pts += to_add;
+                    should_cycle = acc.current_pts >= threshold;
+                }
+                if should_cycle {
+                    self.cycle_account(top_id, tier)?;
+                }
+                pts -= to_add;
+                distributed = true;
+                // Re-evaluate active cardlines after a batch/cycle.
+                break;
+            }
+            if !distributed {
+                break;
+            }
+        }
+        Ok(())
+    }
+
     /// Mark an account as graduated without going through the engine (e.g.
     /// replaying an external graduation event).
     pub fn register_graduated(&mut self, account_id: AccountId) {

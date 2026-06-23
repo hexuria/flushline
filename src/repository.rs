@@ -29,17 +29,12 @@ impl PgFlushlineRepository {
     pub fn new(pool: PgPool) -> Self {
         Self { pool }
     }
-}
 
-#[async_trait]
-impl FlushlineRepository for PgFlushlineRepository {
-    async fn load(&self) -> Result<Flushline, FlushlineError> {
-        let mut conn = self
-            .pool
-            .acquire()
-            .await
-            .map_err(|e| FlushlineError::DatabaseError(e.to_string()))?;
-
+    /// Load the complete Flushline state from the database using an existing connection/transaction.
+    pub async fn load_tx(
+        &self,
+        conn: &mut sqlx::PgConnection,
+    ) -> Result<Flushline, FlushlineError> {
         // 1. Fetch tiers
         let tier_rows = sqlx::query("SELECT tier, cycle_count FROM flushline_tiers")
             .fetch_all(&mut *conn)
@@ -114,17 +109,13 @@ impl FlushlineRepository for PgFlushlineRepository {
         Ok(flushline)
     }
 
-    async fn save(
+    /// Save Flushline changes and emit events using an existing connection/transaction.
+    pub async fn save_tx(
         &self,
+        conn: &mut sqlx::PgConnection,
         flushline: &Flushline,
         events: &[FlushlineGraduated],
     ) -> Result<(), FlushlineError> {
-        let mut tx = self
-            .pool
-            .begin()
-            .await
-            .map_err(|e| FlushlineError::DatabaseError(e.to_string()))?;
-
         // 1. Update cycle counts for tiers
         for (&tier, cardline) in &flushline.cardlines {
             sqlx::query(
@@ -134,7 +125,7 @@ impl FlushlineRepository for PgFlushlineRepository {
             )
             .bind(tier.to_string())
             .bind(cardline.cycle_count as i32)
-            .execute(&mut *tx)
+            .execute(&mut *conn)
             .await
             .map_err(|e| FlushlineError::DatabaseError(e.to_string()))?;
         }
@@ -173,7 +164,7 @@ impl FlushlineRepository for PgFlushlineRepository {
                 .bind(account.cycle_count as i32)
                 .bind(account.graduated)
                 .bind(entered_at)
-                .execute(&mut *tx)
+                .execute(&mut *conn)
                 .await
                 .map_err(|e| FlushlineError::DatabaseError(e.to_string()))?;
             }
@@ -191,7 +182,7 @@ impl FlushlineRepository for PgFlushlineRepository {
             .bind(account_id.into_inner())
             .bind("Graduated")
             .bind(now_us)
-            .execute(&mut *tx)
+            .execute(&mut *conn)
             .await
             .map_err(|e| FlushlineError::DatabaseError(e.to_string()))?;
         }
@@ -200,10 +191,38 @@ impl FlushlineRepository for PgFlushlineRepository {
         for event in events {
             sqlx::query("INSERT INTO flushline_outbox (account_id) VALUES ($1)")
                 .bind(event.account_id)
-                .execute(&mut *tx)
+                .execute(&mut *conn)
                 .await
                 .map_err(|e| FlushlineError::DatabaseError(e.to_string()))?;
         }
+
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl FlushlineRepository for PgFlushlineRepository {
+    async fn load(&self) -> Result<Flushline, FlushlineError> {
+        let mut conn = self
+            .pool
+            .acquire()
+            .await
+            .map_err(|e| FlushlineError::DatabaseError(e.to_string()))?;
+        self.load_tx(&mut conn).await
+    }
+
+    async fn save(
+        &self,
+        flushline: &Flushline,
+        events: &[FlushlineGraduated],
+    ) -> Result<(), FlushlineError> {
+        let mut tx = self
+            .pool
+            .begin()
+            .await
+            .map_err(|e| FlushlineError::DatabaseError(e.to_string()))?;
+
+        self.save_tx(&mut tx, flushline, events).await?;
 
         tx.commit()
             .await
