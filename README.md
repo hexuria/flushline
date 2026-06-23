@@ -87,6 +87,23 @@ cargo clippy --all-targets --all-features -- -D warnings
 cargo test                # 30 tests
 ```
 
+## WebAssembly (WASM) & WASI Support
+
+`flushline` is fully compatible with WebAssembly **out of the box**. It supports compilation for both browser environments (Leptos frontend clients) and server-side WASM sandboxes (such as **Leptos Spin** or **Leptos Wasmtime**).
+
+### 1. Browser-Side WebAssembly (`wasm32-unknown-unknown`)
+Pre-configured with `uuid/js` feature enabled, so generating secure `v7` UUIDs requests secure entropy from browser-native JavaScript APIs (`window.crypto.getRandomValues`).
+```bash
+cargo check --target wasm32-unknown-unknown
+```
+
+### 2. Server-Side WASM / WASI (`wasm32-wasip1`)
+Compiles seamlessly to WASI for deployments like Spin and Wasmtime. WASI system calls provide entropy natively.
+```bash
+cargo check --target wasm32-wasip1
+```
+
 ## License
 
 MIT.
+

@@ -1,7 +1,7 @@
 //! Serialization round-trip and the event outbox. Ported from rfn flushline
 //! serialization tests plus the new outbox contract.
 
-use flushevents::FlushlineGraduated;
+use flushline::events::FlushlineGraduated;
 use flushline::{Account, CardlineType, Flushline};
 
 #[test]

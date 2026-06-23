@@ -1,8 +1,8 @@
 //! The flushline aggregate root and its cycling/distribution engine.
 
+use crate::events::FlushlineGraduated;
 use crate::strategy::DistributionStrategy;
 use crate::{Account, AccountId, CardlineType, FlushlineError};
-use flushevents::FlushlineGraduated;
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
@@ -133,12 +133,35 @@ impl Flushline {
         self.graduated_accounts.iter().copied().collect()
     }
 
+    /// Non-empty tiers, lowest first. Returns `None` if all tiers are empty.
+    /// This is zero-allocation.
+    pub fn lowest_active_cardline(&self) -> Option<CardlineType> {
+        TIERS.into_iter().find(|&t| !self.cardlines[&t].is_empty())
+    }
+
     /// Non-empty tiers, lowest first.
-    fn active_cardlines(&self) -> Vec<CardlineType> {
-        TIERS
-            .into_iter()
-            .filter(|&t| !self.cardlines[&t].is_empty())
-            .collect()
+    pub fn active_cardlines(&self) -> Vec<CardlineType> {
+        let mut active = Vec::with_capacity(5);
+        for &tier in &TIERS {
+            if !self.cardlines[&tier].is_empty() {
+                active.push(tier);
+            }
+        }
+        active
+    }
+
+    /// Non-empty tiers on the stack, lowest first. Returns a stack-allocated array and its length.
+    /// This is zero-allocation.
+    fn active_cardlines_stack(&self) -> ([CardlineType; 5], usize) {
+        let mut arr = [CardlineType::Ten; 5];
+        let mut len = 0;
+        for &tier in &TIERS {
+            if !self.cardlines[&tier].is_empty() {
+                arr[len] = tier;
+                len += 1;
+            }
+        }
+        (arr, len)
     }
 
     /// Snapshot of per-tier cycle counts plus the graduated-account count.

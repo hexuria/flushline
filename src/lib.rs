@@ -38,7 +38,7 @@
 //! ## Events (outbox pattern)
 //!
 //! Graduation is surfaced via the **outbox pattern**: mutating operations that
-//! can graduate an account return a `Vec<`[`flushevents::FlushlineGraduated`]`>`.
+//! can graduate an account return a `Vec<`[`events::FlushlineGraduated`]`>`.
 //! The caller decides what to do with them — there is **no async runtime
 //! coupling**.
 //!
@@ -67,12 +67,12 @@ mod account;
 mod cardline;
 mod engine;
 mod error;
+pub mod events;
 mod strategy;
 
 pub use account::{Account, AccountId};
 pub use cardline::CardlineType;
 pub use engine::{Flushline, FlushlineSummary};
 pub use error::FlushlineError;
+pub use events::FlushlineGraduated;
 pub use strategy::DistributionStrategy;
-
-pub use flushevents;

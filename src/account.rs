@@ -10,8 +10,25 @@ pub struct AccountId(Uuid);
 
 impl AccountId {
     /// Generate a fresh time-sortable id.
-    pub fn generate_id() -> Self {
+    pub fn generate() -> Self {
         Self(Uuid::now_v7())
+    }
+
+    /// Generate a fresh time-sortable id (backwards compatible alias).
+    pub fn generate_id() -> Self {
+        Self::generate()
+    }
+
+    /// Access the underlying UUID as a reference.
+    #[inline]
+    pub fn as_uuid(&self) -> &Uuid {
+        &self.0
+    }
+
+    /// Unwrap into the underlying UUID.
+    #[inline]
+    pub fn into_inner(self) -> Uuid {
+        self.0
     }
 }
 
@@ -78,8 +95,13 @@ impl Account {
         }
     }
 
-    /// Convenience: generate a fresh id, then build the account.
+    /// Convenience: generate a fresh id.
+    pub fn generate() -> AccountId {
+        AccountId::generate()
+    }
+
+    /// Convenience: generate a fresh id (backwards compatible alias).
     pub fn generate_id() -> AccountId {
-        AccountId::generate_id()
+        AccountId::generate()
     }
 }

@@ -133,3 +133,24 @@ fn force_cycle_graduated_then_redistribute_and_bogus_errors() {
     let result = fl.force_cycle(&bogus, 5);
     assert!(matches!(result, Err(FlushlineError::AccountNotFound(_))));
 }
+
+#[test]
+fn test_tier_cascade_does_not_lose_leftovers() {
+    let mut fl = Flushline::new();
+    let a1 = Account::generate_id();
+    let a2 = Account::generate_id();
+    fl.insert_into(Account::new(a1, "A1"), CardlineType::Ten).unwrap();
+    fl.insert_into(Account::new(a2, "A2"), CardlineType::Jack).unwrap();
+
+    // Graduate a1 (15 pts: 1+2+3+4+5).
+    fl.force_cycle(&a1, 15).unwrap();
+    assert!(fl.is_graduated(&a1));
+
+    // Force cycle with a1 with 2 points, default TierCascade strategy.
+    // Jack has 1 account (A2). It needs 2 points to cycle.
+    fl.force_cycle_with(&a1, 2, flushline::DistributionStrategy::TierCascade).unwrap();
+
+    let a2_acc = fl.account(&a2).unwrap();
+    assert_eq!(a2_acc.current_pts, 2);
+}
+
